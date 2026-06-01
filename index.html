@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>滚动餐单</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap');
+
+  :root {
+    --ink: #1a1208;
+    --paper: #fdf8f0;
+    --warm: #f5ead8;
+    --accent: #c0392b;
+    --gold: #b8860b;
+    --muted: #8b7355;
+    --divider: #d4c4a0;
+    --seafood: #1a5276;
+    --meat: #922b21;
+    --veg: #1e8449;
+    --cold: #7d3c98;
+    --staple: #b7770d;
+    --backup: #5d6d7e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c0a87a' fill-opacity='0.06'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 28px 16px 16px;
+    border-bottom: 2px solid var(--divider);
+    background: linear-gradient(180deg, #fff9ee 0%, var(--paper) 100%);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  header h1 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--ink);
+  }
+  header h1 span { color: var(--accent); }
+  header p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--divider);
+    background: var(--warm);
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 12px 8px;
+    border: none;
+    background: transparent;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 0.82rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 500;
+    background: var(--paper);
+  }
+
+  /* MAIN CONTENT */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* WEEKLY TABLE */
+  .week-section {
+    margin: 12px;
+    border: 1px solid var(--divider);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .week-title {
+    background: var(--ink);
+    color: #fff;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.85rem;
+    padding: 8px 14px;
+    letter-spacing: 0.12em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .week-title .wk-label {
+    font-size: 0.7rem;
+    opacity: 0.6;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+
+  .day-card {
+    border-bottom: 1px solid var(--warm);
+    padding: 10px 12px;
+  }
+  .day-card:last-child { border-bottom: none; }
+  .day-name {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-family: 'Noto Serif SC', serif;
+    letter-spacing: 0.08em;
+  }
+
+  .dishes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .dish-tag {
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.18s;
+    border: 1px solid transparent;
+    line-height: 1.3;
+    width: 100%;
+    text-align: center;
+  }
+  .dish-tag:active { transform: scale(0.96); }
+
+  .dish-seafood { background: #eaf4fb; color: var(--seafood); border-color: #aed6f1; }
+  .dish-meat    { background: #fdf2f2; color: var(--meat);    border-color: #f1948a; }
+  .dish-veg     { background: #eafaf1; color: var(--veg);     border-color: #a9dfbf; }
+  .dish-cold    { background: #f5eef8; color: var(--cold);    border-color: #c39bd3; }
+  .dish-staple  { background: #fef9e7; color: var(--staple);  border-color: #f7dc6f; }
+  .dish-backup  { background: #f2f3f4; color: var(--backup);  border-color: #aab7b8; font-style: italic; }
+
+  .col-label {
+    font-size: 0.62rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    margin-bottom: 2px;
+    opacity: 0.7;
+  }
+  .col-seafood .col-label { color: var(--seafood); }
+  .col-meat .col-label    { color: var(--meat); }
+  .col-veg .col-label     { color: var(--veg); }
+  .col-cold .col-label    { color: var(--cold); }
+  .col-staple .col-label  { color: var(--staple); }
+  .col-backup .col-label  { color: var(--backup); }
+
+  /* GENERATE BUTTON */
+  .gen-section {
+    padding: 16px 12px 20px;
+    text-align: center;
+    border-top: 1px solid var(--divider);
+    margin-top: 4px;
+  }
+  .gen-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 13px 32px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1rem;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 3px 10px rgba(192,57,43,0.3);
+  }
+  .gen-btn:active { transform: scale(0.97); box-shadow: none; }
+  .gen-btn:hover { background: #a93226; }
+
+  .weeks-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .weeks-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .weeks-control button {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--divider);
+    background: var(--warm);
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #weeks-num {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.2rem;
+    min-width: 30px;
+    text-align: center;
+  }
+
+  /* IMPORT TAB */
+  .import-section {
+    padding: 20px 14px;
+  }
+  .import-card {
+    background: #fff;
+    border: 1px solid var(--divider);
+    border-radius: 8px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .import-card h3 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.95rem;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+  .import-card p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+  .file-input-label {
+    display: block;
+    background: var(--warm);
+    border: 2px dashed var(--divider);
+    border-radius: 6px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .file-input-label:hover { background: #efe8d8; border-color: var(--gold); }
+  .file-input-label .icon { font-size: 1.8rem; display: block; margin-bottom: 6px; }
+  input[type="file"] { display: none; }
+
+  .format-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+    margin-top: 10px;
+  }
+  .format-table th {
+    background: var(--warm);
+    padding: 6px 8px;
+    border: 1px solid var(--divider);
+    text-align: center;
+    font-weight: 500;
+  }
+  .format-table td {
+    padding: 5px 8px;
+    border: 1px solid var(--divider);
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .status-msg {
+    text-align: center;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    margin-top: 10px;
+  }
+  .status-msg.success { background: #eafaf1; color: #1e8449; }
+  .status-msg.error   { background: #fdf2f2; color: #922b21; }
+
+  /* DISH DETAIL MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 999;
+    backdrop-filter: blur(3px);
+    animation: fadeIn 0.2s;
+  }
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  .modal-overlay.open { display: flex; align-items: flex-end; }
+  .modal-box {
+    width: 100%;
+    background: var(--paper);
+    border-radius: 16px 16px 0 0;
+    padding: 0 0 40px;
+    max-height: 80vh;
+    overflow-y: auto;
+    animation: slideUp 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  @keyframes slideUp { from { transform: translateY(60px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+  .modal-handle {
+    width: 40px; height: 4px;
+    background: var(--divider);
+    border-radius: 2px;
+    margin: 12px auto 0;
+  }
+  .modal-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--divider);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .modal-title {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .modal-type-badge {
+    font-size: 0.68rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    margin-left: 8px;
+    font-weight: 400;
+    vertical-align: middle;
+  }
+  .modal-close {
+    background: none;
+    border: none;
+    font-size: 1.4rem;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 0 0 0 10px;
+    flex-shrink: 0;
+  }
+  .modal-body { padding: 16px 18px; }
+  .modal-section { margin-bottom: 18px; }
+  .modal-section-title {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    border-left: 3px solid var(--accent);
+    padding-left: 8px;
+    margin-bottom: 8px;
+  }
+  .modal-ingredients {
+    font-size: 0.85rem;
+    line-height: 1.7;
+    color: var(--ink);
+    background: var(--warm);
+    padding: 10px 12px;
+    border-radius: 6px;
+  }
+  .modal-method {
+    font-size: 0.85rem;
+    line-height: 1.8;
+    color: var(--ink);
+  }
+
+  /* LOADING */
+  .loading {
+    text-align: center;
+    padding: 30px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--divider);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+  }
+  .empty-state .big-icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.85rem; line-height: 1.6; }
+
+  /* DESKTOP ADJUSTMENT */
+  @media (min-width: 600px) {
+    body { max-width: 520px; margin: 0 auto; }
+    .dishes-grid { grid-template-columns: repeat(3, 1fr); }
+    .modal-overlay { align-items: center; }
+    .modal-box { border-radius: 12px; max-width: 480px; width: 90%; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>家庭<span>滚动餐单</span></h1>
+  <p>每周菜谱 · 智能排餐 · 一键生成</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('weekly')">📅 本周菜单</button>
+  <button class="tab-btn" onclick="switchTab('generate')">✨ 生成菜单</button>
+  <button class="tab-btn" onclick="switchTab('import')">📤 导入基表</button>
+</div>
+
+<div id="tab-weekly" class="tab-content active">
+  <div id="weekly-content">
+    <div class="loading"><div class="spinner"></div>加载中…</div>
+  </div>
+</div>
+
+<div id="tab-generate" class="tab-content">
+  <div class="gen-section">
+    <p class="weeks-label">选择生成周数</p>
+    <div class="weeks-control">
+      <button onclick="changeWeeks(-1)">－</button>
+      <span id="weeks-num">2</span>
+      <button onclick="changeWeeks(1)">＋</button>
+    </div>
+    <button class="gen-btn" onclick="generateMenu()">🎲 随机生成餐单</button>
+    <p style="font-size:0.72rem;color:var(--muted);margin-top:12px;line-height:1.6">
+      优先级1菜品随机轮转填入主列<br>优先级2菜品填入备选列，均不重样
+    </p>
+  </div>
+</div>
+
+<div id="tab-import" class="tab-content">
+  <div class="import-section">
+    <div class="import-card">
+      <h3>📥 导入新基表</h3>
+      <p>上传与原格式相同的 Excel 文件（.xlsx 或 .xlsm），系统将自动读取"菜单"工作表替换现有数据。导入后数据保存在本地，刷新后仍有效。</p>
+      <label class="file-input-label" for="excel-upload">
+        <span class="icon">📂</span>
+        点击选择文件（.xlsx / .xlsm）
+      </label>
+      <input type="file" id="excel-upload" accept=".xlsx,.xlsm" onchange="handleFileImport(this)">
+      <div id="import-status"></div>
+    </div>
+
+    <div class="import-card">
+      <h3>📋 基表格式说明</h3>
+      <p>基表须包含名为 <strong>菜单</strong> 的工作表，第1行为表头，从第2行开始填写数据：</p>
+      <table class="format-table">
+        <tr><th>A列</th><th>B列</th><th>C列</th><th>D列</th><th>E列</th></tr>
+        <tr><td>菜名</td><td>类型</td><td>优先级</td><td>原料</td><td>做法</td></tr>
+      </table>
+      <p style="margin-top:10px">类型可选：海鲜菜品 / 肉类菜品 / 蔬菜菜品 / 凉菜 / 面点主食<br>优先级：1 = 主选，2 = 备选</p>
+    </div>
+
+    <div class="import-card">
+      <h3>🗂️ 菜品库统计</h3>
+      <div id="dish-stats">加载中…</div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal" onclick="closeModalOutside(event)">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <div>
+        <span class="modal-title" id="modal-name"></span>
+        <span class="modal-type-badge" id="modal-type-badge"></span>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-section">
+        <div class="modal-section-title">🥬 食材原料</div>
+        <div class="modal-ingredients" id="modal-ingredients"></div>
+      </div>
+      <div class="modal-section">
+        <div class="modal-section-title">👨‍🍳 做法概要</div>
+        <div class="modal-method" id="modal-method"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ============================================================
+// DATA STORE
+// ============================================================
+const STORAGE_KEY = 'meal_planner_dishes';
+const MENU_KEY    = 'meal_planner_menu';
+
+// Embedded default data (from the uploaded Excel)
+const DEFAULT_DISHES = [
+  ["葱油鸟贝","海鲜菜品",1,"鸟贝、大葱、生姜、红椒丝、蒸鱼豉油、食用油","鸟贝洗净焯水（几秒钟变色即捞出），沥干摆盘。铺上大量葱丝、姜丝、红椒丝，淋上蒸鱼豉油，最后浇上滚烫的热油激发出葱香味。"],
+  ["鸡蛋贝丁","海鲜菜品",1,"扇贝丁、鸡蛋、小葱、盐、料酒","扇贝丁洗净用少许料酒腌制；鸡蛋打散加入盐和葱花，倒入扇贝丁。锅中热油，倒入蛋液大火翻炒至定型滑熟即可。"],
+  ["焖黄花鱼","海鲜菜品",1,"黄花鱼、大葱、生姜、大蒜、大料、生抽、老抽、香醋、糖、盐、料酒","黄花鱼洗净擦干，两面煎至微黄。下葱姜蒜和大料炒香，淋入料酒、香醋、生抽、老抽，加适量开水，小火焖煮15分钟，大火收浓汤汁。"],
+  ["老板鱼炖豆腐","海鲜菜品",2,"老板鱼（孔鳐）、卤水豆腐、大葱、生姜、大蒜、大料、家常豆瓣酱、料酒、盐、大葱花","老板鱼切块焯水，豆腐切大块。锅中热油炒香葱姜蒜和大料，加少许豆瓣酱炒香，下鱼块和料酒，加水烧开后放入豆腐，中小火炖煮20分钟，出锅前撒大葱花。"],
+  ["虾仁炒蛋","海鲜菜品",2,"青虾仁、鸡蛋、小葱、盐、料酒、白胡椒粉、淀粉","虾仁去虾线，用料酒、白胡椒粉和少许淀粉腌制，入锅滑熟盛出。鸡蛋打散加盐和葱花，倒入虾仁，下锅快速翻炒至蛋液凝固。"],
+  ["白灼虾","海鲜菜品",1,"鲜活基围虾（或大虾）、生姜、大葱、料酒、生抽、香醋、姜末、香油","锅中加水，放入葱段、姜片和料酒烧开。倒入鲜虾，烫煮至虾身弯曲变红（约2-3分钟）捞出冰镇。随盘附上由生抽、香醋、姜末、香油调成的蘸料。"],
+  ["清蒸鲈鱼","海鲜菜品",2,"鲜活鲈鱼、大葱、生姜、红椒丝、料酒、蒸鱼豉油、食用油","鲈鱼两面划刀，垫葱姜片，淋料酒，大火蒸8分钟，倒掉蒸出的盘中水。铺上新鲜葱姜红椒丝，淋蒸鱼豉油，浇上滚烫的热油激发出香味。"],
+  ["生拌海蛎子","海鲜菜品",2,"新鲜海蛎子肉、大蒜末、米醋、生抽、辣根（哇沙米）、香菜末、香油","海蛎子肉用盐水轻轻洗净沥干（确保新鲜度）。调一个汁：蒜末、米醋、生抽、适量辣根、香油拌匀。浇在海蛎肉上，撒上香菜末拌匀即食。"],
+  ["煎鱿鱼","海鲜菜品",2,"鲜鱿鱼、洋葱、大蒜、孜然粉、辣椒粉、海鲜酱、生抽、食用油","鱿鱼洗净打花刀或切圈，控干水分。锅中热油，下鱿鱼大火快速煎炒至断生，加入洋葱碎、蒜末，调入海鲜酱和生抽，最后撒上孜然粉和辣椒粉翻炒均匀。"],
+  ["葱姜蛏子","海鲜菜品",2,"鲜蛏子、大葱、生姜、大蒜、青红椒、料酒、生抽、盐、糖","蛏子吐沙洗净，沸水烫至张口捞出。锅中多放油，爆香大量葱丝和姜丝、蒜片，下蛏子和青红椒大火快炒，淋入料酒、生抽，少许盐糖，翻炒均匀出锅。"],
+  ["香煎带鱼","海鲜菜品",2,"带鱼、生姜、大葱、料酒、盐、白胡椒粉、面粉（或淀粉）、食用油","带鱼切段，加入葱姜、料酒、盐、白胡椒粉腌制20分钟。擦干表面裹一层薄薄的面粉。锅中热油，中小火将带鱼两面煎至金黄酥脆即可。"],
+  ["蒸飞蟹","海鲜菜品",2,"鲜活飞蟹（三疣梭子蟹）、生姜、大葱、醋、姜末","飞蟹洗净，肚皮朝上（防止蟹膏流出）摆入蒸锅，上面放葱段和姜片。大火烧开后蒸15分钟。搭配姜末和香醋调成的蘸料食用。"],
+  ["虾仁西兰花","海鲜菜品",1,"西兰花、青虾仁、大蒜、料酒、盐、水淀粉、食用油","西兰花切小朵焯水沥干；虾仁去虾线用料酒和淀粉腌制。锅中热油，将虾仁滑熟盛出。锅留底油爆香蒜末，下西兰花和虾仁大火翻炒，加盐调味，勾薄芡出锅。"],
+  ["三文鱼刺身","海鲜菜品",2,"冰鲜三文鱼柳、柳丁萝卜丝（或大根丝）、刺身生抽、青芥末（辣根）","三文鱼柳用厨房纸吸干水分，顺着纹理切成厚薄均匀的厚片。盘底垫上冰块和萝卜丝，码上三文鱼片。随盘附上刺身生抽和青芥末蘸碟。"],
+  ["菠菜拌毛蚬子","海鲜菜品",1,"鲜活毛蚬子、新鲜菠菜、大蒜末、生抽、香醋、盐、糖、香油","毛蚬子洗净煮熟去壳取肉沥干；菠菜洗净焯水过凉、切段控干。将菠菜与毛蚬子肉放入大碗中，加入大量蒜末、生抽、香醋、少许盐、糖和香油，彻底抓拌均匀。"],
+  ["白菜拌蛰皮","凉菜",2,"海蜇皮、白菜心、大蒜末、生抽、香醋、白糖、香油、香菜","海蜇皮反复冲洗去咸味，切丝焯水（秒捞）后过凉水控干。白菜心切细丝。将白菜丝和海蜇皮放入大碗中，加入大量蒜末、香醋、生抽、白糖、香油和香菜段，彻底拌匀。"],
+  ["西红柿拌沙拉酱","凉菜",1,"熟透的西红柿、丘比沙拉酱（香甜型或原味）","西红柿洗净去蒂，切成均匀的滚刀块或厚片，码入盘中。根据个人口味，在西红柿表面均匀地挤上沙拉酱，或者在吃的时候蘸取。"],
+  ["凉拌黄瓜","凉菜",1,"旱黄瓜（或水黄瓜）、大蒜、生抽、香醋、盐、白糖、香油、辣椒油（可选）","黄瓜用刀拍开然后切成块（拍的更容易入味）。放入大碗中，加入现捣的蒜泥、生抽、香醋、少许盐、白糖和香油，喜欢辣的可以加点辣椒油，抓拌均匀即可。"],
+  ["凉拌木耳","凉菜",1,"黑木耳、香菜、大蒜、红椒圈、生抽、香醋、盐、糖、香油","黑木耳泡发撕小朵，入沸水焯水2分钟，捞出过凉开水并彻底沥干。大碗中放入木耳、香菜段、蒜末、红椒圈，调入生抽、香醋、盐、糖和香油，拌匀放入冰箱冷藏10分钟风味更佳。"],
+  ["苦苣花生米","凉菜",1,"苦苣、熟花生米、大蒜、生抽、香醋、白糖、盐、香油","苦苣洗净切段并彻底沥干水分。大碗中放入苦苣和炸好的脆花生米。调入蒜末、生抽、香醋、白糖、少许盐和香油，快速抓拌均匀（现拌现吃，防止苦苣出水变软）。"],
+  ["老醋花生","凉菜",2,"花生米、陈醋（或老醋）、生抽、白糖、香油、洋葱丁、青椒丁","花生米冷油下锅，小火炒至衣变色、微发出噼啪声捞出晾凉。调老醋汁：陈醋、生抽、白糖（糖要多一些）、少许香油混合烧开晾凉。将花生米、洋葱丁、青椒丁倒入老醋汁中拌匀。"],
+  ["菠菜蘸酱","凉菜",2,"新鲜菠菜、东北大酱（或黄豆酱、鸡蛋酱）","菠菜择洗干净，入沸水（加点盐）焯水30秒捞出，立刻过凉水保持翠绿，用手轻轻捏干水分，切段摆盘。旁边配一碟炒好的黄豆酱或鸡蛋酱，蘸食。"],
+  ["萝卜蘸酱","凉菜",1,"水萝卜（或白萝卜/青萝卜）、东北大酱（或黄豆酱）","水萝卜洗净去头尾，切成方便拿取的条状或片状，沥干水分。盘中码好，直接蘸取黄豆酱或甜面酱生吃，口感清脆爽口。"],
+  ["茼蒿蘸酱","凉菜",1,"嫩茼蒿、黄豆酱（或香辣酱）","挑选最鲜嫩的茼蒿，反复清洗干净，用淡盐水浸泡5分钟，捞出彻底控干水分。直接整根或切段摆盘，蘸黄豆酱食用。"],
+  ["海螺捞饭","面点主食",1,"鲜海螺肉、青红椒丁、洋葱丁、大蒜、米饭、鲍汁、生抽、老抽、水淀粉、白糖","海螺洗净煮熟取肉切薄片焯水。锅中爆香蒜末、洋葱、青红椒，倒入鲍汁、生抽、老抽、水淀粉和少许糖熬成浓汁，下海螺片快速翻匀，浇在热米饭上。"],
+  ["日式肥牛饭","面点主食",1,"肥牛片、洋葱、鸡蛋、米饭、西兰花、生抽、味醂（或有料酒加糖）、白糖、高汤（或水）","洋葱切丝。锅中调入生抽、味醂、少许糖和水烧开，下洋葱丝煮软。加入肥牛片煮至变色撇去浮沫。可打入一个蛋花。将肥牛和汤汁一起淋在热米饭上，配上焯水的西兰花。"],
+  ["三鲜饺子","面点主食",1,"韭菜、猪肉馅、青虾仁、面粉、生姜末、生抽、盐、香油、熟油","面粉加水揉成面团醒发。虾仁切大粒。猪肉馅加姜末、生抽、盐和少许水搅拌上劲。韭菜洗净控干切碎，用香油拌匀锁水。将肉馅、韭菜、虾仁混合，调入盐和熟油拌匀。包成饺子下锅煮熟。"],
+  ["韭菜盒子","面点主食",1,"韭菜、鸡蛋、粉条（可选）、面粉、盐、植物油、香油","面粉用温水和成软面团。鸡蛋打散炒碎，粉条煮熟切碎，韭菜切碎用香油拌匀。将三者混合，加盐和少许油拌匀。面团分成小剂子，擀薄片包入馅料对折捏花边。平底锅刷油，小火煎至两面金黄。"],
+  ["牛肉洋葱包子","面点主食",1,"牛肉馅、洋葱、面粉、酵母、大葱、生姜、生抽、老抽、十三香、盐、香油、植物油","面粉加酵母和水揉匀发酵至两倍大。牛肉馅中加入葱姜末、生抽、老抽、十三香、盐和水朝一个方向搅打上劲，洋葱切细丁，临包前与牛肉馅、香油、植物油混合。包成包子后二次醒发，大火蒸15分钟，闷3分钟出锅。"],
+  ["炸酱面","面点主食",1,"手擀面、五花肉丁、黄豆酱、甜面酱、大葱、生姜、黄瓜丝、豆芽菜、食用油","锅中热油下五花肉丁煸炒出油，放葱姜末。倒入黄豆酱与甜面酱（2:1）混合物，小火慢炒（炸酱）至酱香浓郁、油酱分离。面粉煮熟捞出过凉水，码上黄瓜丝、焯水豆芽，浇上炸酱拌匀。"],
+  ["热汤面","面点主食",1,"面条、鸡蛋、青菜、西红柿、大葱、生抽、盐、香油、白胡椒粉","锅中少许油爆香葱花，下西红柿丁炒出沙，加生抽，倒入足量水烧开。下入面条，大火煮开后转中小火，淋入打散的蛋液形成蛋花，下入青菜。加盐、白胡椒粉和香油调味即可出锅。"],
+  ["方便面","面点主食",1,"方便面饼、自带调料包、鸡蛋、火腿肠、青菜","锅中水烧开，下入方便面饼和调料包。煮至面条变软时，打入一个整鸡蛋，加入火腿肠片和洗净的青菜。继续煮3-4分钟，至鸡蛋熟透、面条达到喜欢的软硬度即可。"],
+  ["螺蛳粉","面点主食",1,"袋装螺蛳粉（含米粉及各调料包）、生菜（或空心菜）","冷水下入米粉煮10分钟捞出。重新烧500ml水，放入煮过的米粉和螺蛳肉汤包、笋丝包、木耳菜包。大火烧开煮2分钟，临出锅放入配料中的花生腐竹包、辣椒油和醋包，可烫几根青菜。"],
+  ["糖醋排骨","肉类菜品",1,"猪小排、冰糖、香醋、生抽、老抽、料酒、葱姜、熟芝麻","排骨焯水。锅中热油炒香葱姜，下排骨煸炒至微黄。加入料酒、生抽、老抽和适量开水，小火焖煮40分钟。加入冰糖和香醋，大火收汁至浓稠裹在排骨上，撒熟芝麻。"],
+  ["奥尔良鸡腿","肉类菜品",1,"鸡大腿、奥尔良烤肉料、料酒、蜂蜜、植物油","鸡腿洗净用牙签扎孔方便入味，加入奥尔良烤肉料、少许料酒和水抓匀，腌制4小时以上（最好过夜）。放入烤箱或空气炸锅，200度烤20-25分钟，中途刷一次蜂蜜水。"],
+  ["红烧牛肉","肉类菜品",1,"牛腩肉、大葱、生姜、大蒜、八角、桂皮、香叶、豆瓣酱、生抽、老抽、料酒、冰糖","牛肉切块焯水。锅中热油爆香葱姜蒜、八角、桂皮、香叶，加一勺豆瓣酱炒出红油。下牛肉翻炒，淋料酒、生抽、老抽、冰糖，加足量开水，小火慢炖1.5-2小时至酥烂。"],
+  ["木须肉","肉类菜品",1,"猪瘦肉、鸡蛋、黑木耳、黄花菜、黄瓜、葱姜、生抽、料酒、淀粉、盐","肉片用料酒和淀粉腌制；鸡蛋打散炒熟盛出。锅留底油爆香葱姜，下肉片炒至变色，加入泡发好的木耳、黄花菜和黄瓜片翻炒，最后倒入鸡蛋，加生抽和盐大火快炒。"],
+  ["芹菜炒肉","肉类菜品",2,"芹菜、猪肉丝、大蒜、生抽、料酒、盐、淀粉、食用油","肉丝用生抽、料酒和淀粉腌制，入锅滑熟盛出。锅中热油爆香蒜片，下切好的芹菜段大火翻炒至断生，倒回肉丝，加盐和少许生抽，快速翻炒均匀。"],
+  ["可乐鸡翅","肉类菜品",1,"鸡中翅、可乐、生姜、大葱、料酒、生抽、老抽、盐","鸡翅两面划刀，焯水捞出控干。锅中少许油，将鸡翅两面煎至微黄。放入葱段、姜片，倒入一整可乐（没过鸡翅），调入料酒、生抽、老抽和少许盐。大火烧开转小火焖20分钟，最后大火收汁。"],
+  ["西红柿炖牛腩","肉类菜品",1,"牛腩肉、西红柿、洋葱、大葱、生姜、八角、料酒、生抽、番茄酱、盐、糖","牛腩切块焯水；西红柿切块。锅中热油爆香葱姜洋葱，下牛腩翻炒，加料酒、生抽和一半西红柿炒软，加足量水和八角小火炖1.5小时。加入剩下的一半西红柿和番茄酱、盐、糖，再炖20分钟至汤汁浓稠。"],
+  ["辣炒鸡胗","肉类菜品",2,"鸡胗、青红尖椒、大蒜、生姜、泡椒、料酒、生抽、老抽、盐、剁椒","鸡胗洗净切薄片（或打花刀），用料酒和少许盐腌制。锅中热油，爆香葱姜蒜和泡椒剁椒，下鸡胗大火狂翻炒至变色断生，加入青红尖椒圈，淋入生抽和老抽，大火爆炒出锅。"],
+  ["洋葱炒牛肉","肉类菜品",1,"牛里脊肉、洋葱、青椒、生姜、大蒜、生抽、老抽、料酒、黑胡椒粉、淀粉","牛肉切薄片，用生抽、料酒、黑胡椒粉、淀粉和少许油腌制。洋葱切块。锅中热油，下牛肉片快速滑熟盛出。锅留底油爆香姜蒜，下洋葱青椒炒至断生，倒回牛肉，加少许老抽大火翻匀。"],
+  ["葱炒肉","肉类菜品",2,"猪大葱、猪瘦肉片、生姜、大蒜、生抽、料酒、盐、淀粉","肉片用料酒和淀粉腌制。大葱斜切大片。锅中热油，下肉片炒至变色盛出。锅留底油下葱片、姜蒜爆炒出葱香味，倒回肉片，加入生抽和盐，大火快速翻炒几下即可。"],
+  ["土豆炖牛肉","肉类菜品",1,"牛肉、土豆、胡萝卜、大葱、生姜、八角、生抽、老抽、料酒、盐","牛肉切块焯水。锅中热油爆香葱姜八角，下牛肉翻炒，加料酒、生抽、老抽，倒入充足开水，小火炖1小时。然后加入土豆块和胡萝卜块，加盐调味，继续炖煮25分钟至土豆软糯，大火收汁。"],
+  ["酱牛肉","肉类菜品",1,"牛腱子肉、大葱、生姜、大蒜、八角、桂皮、香叶、花椒、小茴香、甜面酱、黄豆酱、生抽、老抽、料酒、冰糖","牛腱子肉冷水浸泡去血水。锅中加足量水，放入葱姜蒜、所有香料包、甜面酱、黄豆酱、生抽、老抽、料酒和冰糖。烧开后下牛腱子，大火烧开撇去浮沫，转小火慢炖1.5-2小时。关火后在卤汁中浸泡一夜再切片。"],
+  ["蘑菇炖鸡","肉类菜品",2,"鸡肉块、干榛菇（或平菇/香菇）、大葱、生姜、大料、生抽、老抽、料酒、盐","干蘑菇提前泡发洗净。鸡肉块焯水。锅中热油爆香葱姜和大料，下鸡肉块煸炒至出油，淋入料酒、生抽、老抽上色。加入泡蘑菇的水和适量开水，下蘑菇，大火烧开转小火炖40分钟，加盐调味收汁。"],
+  ["烤肠","肉类菜品",2,"优质肉肠（如火山石烤肠）、食用油（少许）","烤肠表面可以用刀划几道斜口。放入烤箱、空气炸锅（180度约12-15分钟，中途翻面）或者平底锅中加少许油小火慢煎，至表面金黄、外皮微微开裂即可。"],
+  ["酱鸡肝","肉类菜品",2,"鲜鸡肝、大葱、生姜、大蒜、八角、桂皮、花椒、料酒、生抽、老抽、盐、白糖","鸡肝洗净泡水去血水，冷水下锅加料酒焯水捞出。锅中重新加水，放葱姜蒜、八角、桂皮、花椒、生抽、老抽、盐和白糖。烧开后放入鸡肝，中小火煮15分钟，关火后焖泡2小时以上使其入味。"],
+  ["小白菜丸子汤","肉类菜品",1,"猪肉馅、小白菜、鸡蛋、大葱、生姜、料酒、盐、白胡椒粉、香油、淀粉","肉馅加葱姜末、蛋清、料酒、盐、白胡椒粉和少许淀粉朝一个方向搅打上劲。锅中水烧至微开（调小火），将肉馅挤成丸子下入锅中。丸子全部浮起后撇去浮沫，下入洗净的小白菜段，煮1分钟，加盐、白胡椒粉和香油调味。"],
+  ["烤梅肉","肉类菜品",1,"猪梅花肉、叉烧酱（或叉烧排骨料）、生姜、大蒜、料酒、蜂蜜","猪梅花肉切成厚条，加入叉烧酱、蒜末、姜片、料酒抓匀，放入冰箱腌制12小时以上。烤箱预热200度，将肉放在烤网上烤25-30分钟，中途翻面并多次刷上腌肉汁和蜂蜜水的混合液。"],
+  ["青椒炒肉","肉类菜品",1,"猪瘦肉、青椒、葱姜、生抽、料酒、生粉、盐、食用油","肉丝切好后用料酒、生抽和生粉腌制过油盛出；锅留底油爆香葱姜，下青椒丝炒至断生，倒回肉丝，加少许盐大火快炒出锅。"],
+  ["炒西生菜","蔬菜菜品",1,"西生菜（球生菜）、大蒜、大葱、生抽、盐、鸡精、食用油","西生菜用手撕成大块，洗净彻底控干水分。大蒜切成蒜末。锅中热油，先爆香蒜末，立刻倒入西生菜大火狂翻炒10-15秒至微微断生，加入盐、生抽和少许鸡精，快速翻匀立刻出锅（保持爽脆）。"],
+  ["香菇油菜","蔬菜菜品",2,"油菜（小青菜）、鲜香菇、大蒜、生抽、蚝油、盐、水淀粉、食用油","油菜洗净，沸水（加点油盐）焯水10秒捞出摆盘。香菇切片。锅中热油爆香蒜末，下香菇片翻炒至软，加入生抽、蚝油和少许水稍微煨煮，勾薄芡，将香菇和浓汁一起淋在油菜上。"],
+  ["炒花菜","蔬菜菜品",2,"散花菜、五花肉片、青红椒圈、大蒜、生姜、生抽、蚝油、盐、食用油","花菜切小朵焯水沥干。锅中下五花肉片煸炒出油，放入葱姜蒜爆香。下入花菜和青红椒圈大火狂翻炒，加入生抽、蚝油、盐调味，大火翻炒至花菜边缘微焦即可出锅。"],
+  ["四季小炒","蔬菜菜品",2,"荷兰豆、胡萝卜、黑木耳、山药（或莲藕）、大蒜、盐、鸡精、水淀粉","胡萝卜、山药切片，木耳泡发。将所有蔬菜入沸水焯水15秒捞出控干。锅中热油爆香蒜片，倒入所有食材大火快炒，加入盐和鸡精调味，淋入少许水淀粉勾芡，翻匀出锅。"],
+  ["土豆炖芸豆","蔬菜菜品",1,"芸豆（四季豆）、土豆、五花肉、大葱、生姜、大蒜、生抽、老抽、盐、食用油","芸豆择洗干净撕成段，土豆切块。锅中热油下五花肉片煸炒出油，放葱姜蒜炒香，下芸豆大火反复煸炒至变色表皮微皱。加入土豆块，淋生抽老抽翻炒。加入开水没过食材，中小火炖煮20分钟至芸豆熟透、土豆软烂，加盐收汁。"],
+  ["蒜毫炒肉","蔬菜菜品",2,"蒜毫（蒜薹）、猪肉丝、生姜、大蒜、生抽、料酒、盐、淀粉、食用油","肉丝用料酒和淀粉腌制。蒜毫洗净切段。锅中热油下肉丝滑熟盛出。锅留底油爆香姜蒜，下蒜毫大火翻炒至表皮微微起皱，倒回肉丝，加生抽和盐，大火快炒均匀即可。"],
+  ["炖豆腐","蔬菜菜品",1,"卤水豆腐、五花肉片、大葱、生姜、大蒜、大料、生抽、盐、香菜段","豆腐切厚块。锅中下五花肉片煸炒出油，加葱姜蒜和大料炒香，淋少许生抽，加足量水烧开。下入豆腐块，大火烧开转小火炖煮15-20分钟让豆腐入味，加盐调味，出锅前撒上香菜段。"],
+  ["炒土豆丝","蔬菜菜品",1,"土豆、青椒丝、干辣椒、大蒜、米醋、盐、鸡精、食用油","土豆切细丝，用清水反复冲洗掉淀粉并沥干。锅中热油爆香干辣椒和蒜末，倒入土豆丝和青椒丝，立刻淋入一勺米醋大火狂翻炒，炒至土豆丝变透明（约1-2分钟），加盐和鸡精，再淋少许醋翻匀出锅。"],
+  ["韭菜豆芽春饼","蔬菜菜品",2,"绿豆芽、韭菜、胡萝卜丝、春饼、大蒜、盐、生抽、醋、食用油","豆芽洗净控干，韭菜切段。锅中热油爆香蒜末，先下胡萝卜丝和豆芽大火快炒，再加入韭菜段。调入盐、生抽和醋，大火翻炒5秒即出锅。用现成的春饼卷着吃。"],
+  ["西红柿炒蛋","蔬菜菜品",1,"西红柿、鸡蛋、小葱、盐、白糖、食用油","鸡蛋打散加少许盐炒至定型盛出。西红柿切块，锅留底油下西红柿块小火炒出沙和汤汁，加入白糖调味。倒回鸡蛋翻炒均匀，让蛋液吸收番茄汁，撒葱花出锅。"],
+  ["烤地瓜","蔬菜菜品",1,"红薯（地瓜）","将红薯表面清洗干净，用厨房纸擦干。无需去皮，直接放入烤箱或空气炸锅中。烤箱设置200度烤约40-50分钟（中途翻面），用筷子能轻松扎透、表面微微流糖油即可。"],
+  ["尖椒豆皮","蔬菜菜品",1,"东北大豆皮（千张）、尖椒、大蒜、大葱、生抽、盐、高汤（或水）、水淀粉","豆皮切菱形片焯水，尖椒切块。锅中热油爆香葱蒜，下豆皮和少许高汤或水，调入生抽和盐，中小火煨煮2分钟让豆皮变软。加入尖椒块，大火翻炒几下，淋入较浓的水淀粉勾芡，炒匀出锅。"],
+  ["醋溜白菜","蔬菜菜品",1,"大白菜（斜刀切薄片）、干辣椒、花椒、大蒜、香醋、生抽、盐、白糖、水淀粉、食用油","白菜帮斜刀片成薄片；锅中热油爆香花椒、干辣椒和蒜片，倒入白菜大火狂翻炒，沿锅边烹入香醋激发出香味，加入生抽、盐和糖，大火炒至断生，淋入水淀粉大火勾芡收汁出锅。"],
+  ["耗汁杏鲍菇","蔬菜菜品",1,"杏鲍菇、西兰花（围边）、大蒜、鲍汁（或蚝油）、生抽、老抽、白糖、水淀粉、食用油","杏鲍菇切厚片打十字花刀，入锅两面煎至微黄；西兰花焯水摆盘圈；锅中爆香蒜末，倒入鲍汁/蚝油、生抽、老抽、糖和水烧开，下杏鲍菇片小火煨煮入味，大火收汁勾浓芡，盛入西兰花圈中。"],
+  ["滑蘑土豆汤","蔬菜菜品",2,"野生滑子菇（或滑蘑）、土豆、大葱、生姜、盐、香油、白胡椒粉、食用油","滑蘑洗净焯水，土豆切厚片或小块；锅中热油爆香葱花姜丝，下土豆片翻炒片刻，倒入足量开水和滑蘑，大火烧开转小火炖煮15分钟至土豆软烂、汤汁浓郁，加盐、白胡椒粉调味，出锅淋香油。"],
+  ["清炒秋葵","蔬菜菜品",2,"秋葵、红椒丝、大蒜、生抽、盐、鸡精、食用油","秋葵整根入加了油盐的沸水焯水1分钟，捞出过凉水，斜切成段；锅中热油爆香大量蒜末，倒入秋葵和红椒丝大火快速翻炒，加入盐、生抽和鸡精，炒匀即可出锅。"],
+  ["银耳红枣羹","蔬菜菜品",1,"干银耳、红枣、枸杞、冰糖","银耳提前泡发并撕成细碎的小朵；放入砂锅加足量水大火烧开，转小火慢炖1小时至汤汁粘稠出胶；加入红枣和冰糖继续炖煮20分钟，出锅前5分钟撒入枸杞即可。"],
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let dishes = [];
+let currentMenu = []; // array of week-days
+let weeksCount = 2;
+
+const DAYS = ['周一','周二','周三','周四','周五','周六','周日'];
+const COLS = [
+  { key:'seafood', label:'海鲜',   cls:'seafood' },
+  { key:'meat',    label:'肉类',   cls:'meat'    },
+  { key:'backup_meat', label:'荤备选', cls:'backup' },
+  { key:'veg',     label:'蔬菜',   cls:'veg'     },
+  { key:'cold',    label:'凉菜',   cls:'cold'    },
+  { key:'backup_veg',  label:'素备选', cls:'backup' },
+  { key:'staple',  label:'主食',   cls:'staple'  },
+];
+
+function loadDishes() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      dishes = JSON.parse(stored);
+    } else {
+      dishes = DEFAULT_DISHES.map(r => ({
+        name: r[0], type: r[1], priority: r[2], ingredients: r[3], method: r[4]
+      }));
+    }
+  } catch(e) {
+    dishes = DEFAULT_DISHES.map(r => ({
+      name: r[0], type: r[1], priority: r[2], ingredients: r[3], method: r[4]
+    }));
+  }
+}
+
+function loadMenu() {
+  try {
+    const stored = localStorage.getItem(MENU_KEY);
+    if (stored) currentMenu = JSON.parse(stored);
+  } catch(e) {}
+}
+
+function saveMenu() {
+  localStorage.setItem(MENU_KEY, JSON.stringify(currentMenu));
+}
+
+// ============================================================
+// GENERATE LOGIC (replicates VBA Fisher-Yates)
+// ============================================================
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateMenu() {
+  const totalDays = weeksCount * 7;
+
+  const pools = {
+    seafood:     shuffle(dishes.filter(d => d.type === '海鲜菜品' && d.priority === 1).map(d=>d.name)),
+    meat:        shuffle(dishes.filter(d => d.type === '肉类菜品' && d.priority === 1).map(d=>d.name)),
+    backup_meat: shuffle(dishes.filter(d => (d.type === '肉类菜品' || d.type === '海鲜菜品') && d.priority === 2).map(d=>d.name)),
+    veg:         shuffle(dishes.filter(d => d.type === '蔬菜菜品' && d.priority === 1).map(d=>d.name)),
+    cold:        shuffle(dishes.filter(d => d.type === '凉菜' && d.priority === 1).map(d=>d.name)),
+    backup_veg:  shuffle(dishes.filter(d => (d.type === '蔬菜菜品' || d.type === '凉菜') && d.priority === 2).map(d=>d.name)),
+    staple:      shuffle(dishes.filter(d => d.type === '面点主食' && d.priority === 1).map(d=>d.name)),
+  };
+
+  const idxs = { seafood:0, meat:0, backup_meat:0, veg:0, cold:0, backup_veg:0, staple:0 };
+
+  currentMenu = [];
+  for (let i = 0; i < totalDays; i++) {
+    const weekNum = Math.floor(i / 7) + 1;
+    const dayName = DAYS[i % 7];
+    const entry = { weekNum, dayName };
+    for (const col of COLS) {
+      const pool = pools[col.key];
+      if (pool.length === 0) { entry[col.key] = '—'; continue; }
+      entry[col.key] = pool[idxs[col.key] % pool.length];
+      idxs[col.key]++;
+    }
+    currentMenu.push(entry);
+  }
+
+  saveMenu();
+  renderWeekly();
+  switchTab('weekly');
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderWeekly() {
+  const container = document.getElementById('weekly-content');
+  if (!currentMenu || currentMenu.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="big-icon">🍽️</div>
+        <p>还没有生成菜单<br>点击「生成菜单」标签随机排餐</p>
+      </div>`;
+    return;
+  }
+
+  // Group by week
+  const weeks = {};
+  for (const day of currentMenu) {
+    if (!weeks[day.weekNum]) weeks[day.weekNum] = [];
+    weeks[day.weekNum].push(day);
+  }
+
+  let html = '';
+  for (const wk in weeks) {
+    html += `<div class="week-section">
+      <div class="week-title">
+        <span>第 ${wk} 周</span>
+        <span class="wk-label">${weeks[wk].length} 天</span>
+      </div>`;
+    for (const day of weeks[wk]) {
+      html += `<div class="day-card">
+        <div class="day-name">${day.dayName}</div>
+        <div class="dishes-grid">`;
+      for (const col of COLS) {
+        const name = day[col.key] || '—';
+        const isBackup = col.key.startsWith('backup');
+        html += `<div class="col-${col.cls}">
+          <div class="col-label">${col.label}</div>
+          <div class="dish-tag dish-${isBackup ? 'backup' : col.cls}" onclick="showDish('${escapeHtml(name)}')">${name}</div>
+        </div>`;
+      }
+      html += `</div></div>`;
+    }
+    html += `</div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// ============================================================
+// DISH DETAIL MODAL
+// ============================================================
+const TYPE_COLORS = {
+  '海鲜菜品': { bg:'#eaf4fb', color: '#1a5276' },
+  '肉类菜品': { bg:'#fdf2f2', color: '#922b21' },
+  '蔬菜菜品': { bg:'#eafaf1', color: '#1e8449' },
+  '凉菜':     { bg:'#f5eef8', color: '#7d3c98' },
+  '面点主食': { bg:'#fef9e7', color: '#b7770d' },
+};
+
+function showDish(name) {
+  if (name === '—') return;
+  const dish = dishes.find(d => d.name === name);
+  if (!dish) return;
+
+  document.getElementById('modal-name').textContent = name;
+
+  const tc = TYPE_COLORS[dish.type] || { bg:'#f2f3f4', color:'#5d6d7e' };
+  const badge = document.getElementById('modal-type-badge');
+  badge.textContent = dish.type;
+  badge.style.background = tc.bg;
+  badge.style.color = tc.color;
+
+  document.getElementById('modal-ingredients').textContent = dish.ingredients || '暂无数据';
+  document.getElementById('modal-method').textContent = dish.method || '暂无数据';
+
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+// ============================================================
+// WEEKS CONTROL
+// ============================================================
+function changeWeeks(delta) {
+  weeksCount = Math.max(1, Math.min(8, weeksCount + delta));
+  document.getElementById('weeks-num').textContent = weeksCount;
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['weekly','generate','import'][i] === tab);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'import') renderStats();
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function renderStats() {
+  const types = ['海鲜菜品','肉类菜品','蔬菜菜品','凉菜','面点主食'];
+  const icons = ['🦐','🥩','🥦','🥗','🍜'];
+  let html = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
+  types.forEach((t,i) => {
+    const p1 = dishes.filter(d => d.type === t && d.priority === 1).length;
+    const p2 = dishes.filter(d => d.type === t && d.priority === 2).length;
+    html += `<div style="background:var(--warm);padding:10px 12px;border-radius:6px;font-size:0.75rem">
+      <div style="font-weight:500;margin-bottom:4px">${icons[i]} ${t}</div>
+      <div style="color:var(--muted)">主选 ${p1} 道 · 备选 ${p2} 道</div>
+    </div>`;
+  });
+  html += `</div><div style="margin-top:10px;font-size:0.75rem;color:var(--muted);text-align:center">共 ${dishes.length} 道菜</div>`;
+  document.getElementById('dish-stats').innerHTML = html;
+}
+
+// ============================================================
+// FILE IMPORT
+// ============================================================
+function handleFileImport(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const status = document.getElementById('import-status');
+  status.innerHTML = '<div class="status-msg" style="background:#fef9e7;color:#b7770d">正在解析文件…</div>';
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+
+      // Find 菜单 sheet
+      const sheetName = workbook.SheetNames.find(n => n.includes('菜单'));
+      if (!sheetName) throw new Error('未找到「菜单」工作表，请检查文件格式');
+
+      const ws = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      const newDishes = [];
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const name = String(row[0] || '').trim();
+        const type = String(row[1] || '').trim();
+        const priority = parseInt(row[2]) || 1;
+        const ingredients = String(row[3] || '').trim();
+        const method = String(row[4] || '').trim();
+        if (name) newDishes.push({ name, type, priority, ingredients, method });
+      }
+
+      if (newDishes.length === 0) throw new Error('未读取到有效数据，请检查表格内容');
+
+      dishes = newDishes;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(dishes));
+      status.innerHTML = `<div class="status-msg success">✅ 成功导入 ${dishes.length} 道菜品！</div>`;
+      renderStats();
+    } catch(err) {
+      status.innerHTML = `<div class="status-msg error">❌ 导入失败：${err.message}</div>`;
+    }
+    input.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+loadDishes();
+loadMenu();
+renderWeekly();
+</script>
+</body>
+</html>
