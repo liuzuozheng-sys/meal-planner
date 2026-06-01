@@ -410,7 +410,7 @@
 
 <header>
   <h1>家庭<span>滚动餐单</span></h1>
-  <p>每周菜谱 · 智能排餐 · 一键生成</p>
+  <p id="sync-status" style="font-size:0.72rem;color:var(--muted);margin-top:4px;letter-spacing:0.04em">⏳ 正在加载…</p>
 </header>
 
 <div class="tabs">
@@ -592,6 +592,88 @@ const COLS = [
   { key:'staple',  label:'主食',   cls:'staple'  },
 ];
 
+// ============================================================
+// CLOUD SYNC via JSONbin.io
+// ============================================================
+// 这里填入你的 JSONbin 配置（见 README 设置步骤）
+const JSONBIN_BIN_ID  = '6a1ceda8ddf5aa59f77dc540';   // 创建 bin 后替换
+const JSONBIN_API_KEY = '$2a$10$.GXIuJqThFI48aPsgg/0Ou3JeIsibOjndgoUtA/gQudl0jQkAcJMu';   // 你的 Master Key
+
+const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+const JSONBIN_HEADERS = {
+  'Content-Type': 'application/json',
+  'X-Master-Key': JSONBIN_API_KEY,
+  'X-Bin-Versioning': 'false',  // 不保留历史版本，节省空间
+};
+
+let cloudConfigured = JSONBIN_BIN_ID !== 'YOUR_BIN_ID_HERE';
+
+function showSyncStatus(msg, type) {
+  // type: 'loading' | 'ok' | 'error' | 'saving'
+  let el = document.getElementById('sync-status');
+  if (!el) return;
+  const icons = { loading:'⏳', ok:'☁️', error:'⚠️', saving:'💾' };
+  const colors = { loading:'#b7770d', ok:'#1e8449', error:'#922b21', saving:'#1a5276' };
+  el.textContent = (icons[type] || '') + ' ' + msg;
+  el.style.color = colors[type] || '#8b7355';
+}
+
+async function cloudLoad() {
+  if (!cloudConfigured) {
+    // 未配置云端，直接读本地
+    loadMenuLocal();
+    return;
+  }
+  showSyncStatus('正在从云端加载…', 'loading');
+  try {
+    const res = await fetch(JSONBIN_URL + '/latest', { headers: { 'X-Master-Key': JSONBIN_API_KEY } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const menu = data.record?.menu;
+    if (Array.isArray(menu) && menu.length > 0) {
+      currentMenu = menu;
+      // 同时更新本地缓存
+      localStorage.setItem(MENU_KEY, JSON.stringify(currentMenu));
+      showSyncStatus('已同步最新菜单', 'ok');
+    } else {
+      loadMenuLocal();
+      showSyncStatus('云端暂无菜单', 'ok');
+    }
+  } catch(e) {
+    // 云端失败，回退到本地缓存
+    loadMenuLocal();
+    showSyncStatus('云端不可用，显示本地缓存', 'error');
+  }
+  renderWeekly();
+}
+
+async function cloudSave() {
+  // 无论是否配置云端，先保存本地
+  localStorage.setItem(MENU_KEY, JSON.stringify(currentMenu));
+
+  if (!cloudConfigured) return;
+
+  showSyncStatus('正在保存到云端…', 'saving');
+  try {
+    const res = await fetch(JSONBIN_URL, {
+      method: 'PUT',
+      headers: JSONBIN_HEADERS,
+      body: JSON.stringify({ menu: currentMenu, updatedAt: new Date().toISOString() }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    showSyncStatus('已保存，所有设备可见', 'ok');
+  } catch(e) {
+    showSyncStatus('云端保存失败，已存本地', 'error');
+  }
+}
+
+function loadMenuLocal() {
+  try {
+    const stored = localStorage.getItem(MENU_KEY);
+    if (stored) currentMenu = JSON.parse(stored);
+  } catch(e) {}
+}
+
 function loadDishes() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -607,17 +689,6 @@ function loadDishes() {
       name: r[0], type: r[1], priority: r[2], ingredients: r[3], method: r[4]
     }));
   }
-}
-
-function loadMenu() {
-  try {
-    const stored = localStorage.getItem(MENU_KEY);
-    if (stored) currentMenu = JSON.parse(stored);
-  } catch(e) {}
-}
-
-function saveMenu() {
-  localStorage.setItem(MENU_KEY, JSON.stringify(currentMenu));
 }
 
 // ============================================================
@@ -661,9 +732,9 @@ function generateMenu() {
     currentMenu.push(entry);
   }
 
-  saveMenu();
   renderWeekly();
   switchTab('weekly');
+  cloudSave();
 }
 
 // ============================================================
@@ -846,8 +917,7 @@ function handleFileImport(input) {
 // INIT
 // ============================================================
 loadDishes();
-loadMenu();
-renderWeekly();
+cloudLoad(); // 从云端加载菜单（自动回退到本地缓存）
 </script>
 </body>
 </html>
